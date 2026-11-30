@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 // --- tuning ---------------------------------------------------------------
 
-const MODELS = ["subq/subq-snap-1.2"];
+const MODELS = ["openrouter/baseten/bison-1"];
 const STRATEGY: ClassifierStrategy = "fallback";
 
 const TRUST_CONFIDENCE = 0.7;

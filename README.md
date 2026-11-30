@@ -29,7 +29,7 @@ pi install "$PWD"
 | `editor-enhancements`   | editor, `@`, `alt+v`                            | Custom editor: `@` file picker, raw paste, cwd prompt history                                          |
 | `export-md`             | `/export-md [path]`, `ctrl+shift+m`             | Renders the session to Markdown and opens it, or writes it to `path`                                   |
 | `footer`                | TUI footer                                      | Two-line footer: cwd, model, context/cost, branch and diffstat incl. untracked files                   |
-| `guardrails-classifier` | guardrails delegate                             | Lets `subq-snap-1.2` approve or block guardrails prompts; anything unsure still prompts                |
+| `guardrails-classifier` | guardrails delegate                             | Lets `baseten/bison-1` via OpenRouter approve or block guardrails prompts; anything unsure still prompts |
 | `pr-create`             | `/pr-create`                                    | Auto-fills title, body and Linear, then a review menu before `git pr`                                  |
 | `rtk`                   | bash rewriting                                  | Rewrites bash calls through `rtk` and teaches the model `rtk recall`/`rtk bypass`                      |
 | `session-recall`        | `session_search`, `session_query`               | Searches past sessions with `rg` and has the `fast` model answer questions about one                   |
