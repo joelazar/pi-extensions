@@ -360,7 +360,7 @@ async function detectLinearFromBranch(
     5_000,
   );
   if (!branch) return [];
-  // Ticket IDs at the start of the branch or after a slash: ONO-123-x, joe/ono-123-x.
+  // Ticket IDs at the start of the branch or after a slash: ONO-123-x, user/ono-123-x.
   const ids = [
     ...branch
       .trim()
