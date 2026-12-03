@@ -13,6 +13,7 @@
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { resolveModels } from "../shared/models.ts";
+import { recordUsage } from "../shared/usage.ts";
 
 const PER_MESSAGE_CHARS = 500;
 const CONVERSATION_CHARS = 40_000;
@@ -65,7 +66,12 @@ function fitConversation(lines: string[]): string {
 
 type TitleResult = { ok: true; title: string } | { ok: false; reason: "skipped" | "failed"; error?: string };
 
-async function generateTitle(ctx: ExtensionContext, scope: Scope, signal?: AbortSignal): Promise<TitleResult> {
+async function generateTitle(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	scope: Scope,
+	signal?: AbortSignal,
+): Promise<TitleResult> {
 	const lines = conversationLines(ctx, scope);
 	const conversation = fitConversation(lines);
 	if (!conversation) return { ok: false, reason: "skipped", error: "no conversation yet" };
@@ -93,6 +99,7 @@ async function generateTitle(ctx: ExtensionContext, scope: Scope, signal?: Abort
 			{ ...(level === "off" ? {} : { reasoning: level }), cacheRetention: "none", sessionId: crypto.randomUUID(), signal },
 		)
 		.result();
+	recordUsage(pi, "session-name", response);
 
 	if (response.stopReason === "aborted") return { ok: false, reason: "skipped" };
 	if (response.stopReason === "error") return { ok: false, reason: "failed", error: response.errorMessage };
@@ -126,7 +133,7 @@ export default function (pi: ExtensionAPI) {
 
 		const run = new AbortController();
 		pending = run;
-		void generateTitle(ctx, "first-exchange", run.signal)
+		void generateTitle(pi, ctx, "first-exchange", run.signal)
 			.then((result) => {
 				if (run.signal.aborted) return;
 				if (result.ok) {
@@ -154,7 +161,7 @@ export default function (pi: ExtensionAPI) {
 		handler: async (_args, ctx) => {
 			ctx.ui.notify("Generating session name...", "info");
 			try {
-				const result = await generateTitle(ctx, "whole");
+				const result = await generateTitle(pi, ctx, "whole");
 				if (result.ok) {
 					pi.setSessionName(result.title);
 					ctx.ui.notify(`Session renamed: ${result.title}`, "info");

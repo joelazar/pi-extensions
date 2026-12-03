@@ -1,13 +1,17 @@
 import type { UserMessage } from "@earendil-works/pi-ai/compat";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { resolveModels, type ModelRole } from "./models.ts";
+import { recordUsage } from "./usage.ts";
 
 // One-shot model call with our own system prompt, trying each model of the role
 // in order. Returns the first output `accept` maps to a non-empty string.
 // Errors go to the UI, or stderr in print mode.
 export async function completeWithFallback(
+	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	opts: {
+		/** Usage entry kind, e.g. "pr-title". */
+		usageKind: string;
 		label: string;
 		role: ModelRole;
 		systemPrompt: string;
@@ -41,6 +45,7 @@ export async function completeWithFallback(
 							: {}),
 					},
 				).result();
+				recordUsage(pi, opts.usageKind, response);
 				if (response.stopReason === "aborted") return undefined;
 				if (response.stopReason === "error") throw new Error(response.errorMessage || "model call failed");
 				const raw = response.content

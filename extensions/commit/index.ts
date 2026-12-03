@@ -15,6 +15,7 @@ import type {
   ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { resolveModels } from "../shared/models.ts";
+import { recordUsage } from "../shared/usage.ts";
 
 const commitStyleInstructions = `**IMPORTANT**: Before creating commit messages:
 1. Examine the recent commit subjects to understand the repository's subject *format*: gitmoji vs conventional commits vs plain, capitalization, tense, prefix/scope style, subject length.
@@ -293,7 +294,11 @@ async function generateCommitMessage(
   const complete = (opts: typeof simpleOptions & { signal?: AbortSignal }) =>
     ctx.modelRegistry
       .streamSimple(model, { systemPrompt: COMMIT_MESSAGE_SYSTEM_PROMPT, messages: [userMessage] }, opts)
-      .result();
+      .result()
+      .then((response) => {
+        recordUsage(pi, "commit-message", response);
+        return response;
+      });
 
   if (!ctx.hasUI) {
     const response = await complete(simpleOptions);

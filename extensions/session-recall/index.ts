@@ -28,6 +28,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { Type } from "typebox";
 import { resolveModels } from "../shared/models.ts";
+import { recordUsage } from "../shared/usage.ts";
 
 const QUERY_SYSTEM_PROMPT = `You are a session context assistant. Given the conversation history from a pi coding session and a question, provide a concise answer based on the session contents.
 
@@ -416,6 +417,7 @@ export default function sessionRecallExtension(pi: ExtensionAPI) {
 						{ cacheRetention: "none", sessionId: crypto.randomUUID(), signal },
 					)
 					.result();
+				recordUsage(pi, "session-query", response);
 
 				if (response.stopReason === "aborted") {
 					return { content: [{ type: "text" as const, text: "Query was cancelled." }], details: {} };

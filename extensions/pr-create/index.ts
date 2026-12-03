@@ -200,11 +200,12 @@ function changesContext(changes: Changes): string {
 const BODY_SKILLS = ["pr", "unslop"];
 
 async function generatePrTitle(
-  _pi: ExtensionAPI,
+  pi: ExtensionAPI,
   ctx: Ctx,
   changes: Changes,
 ): Promise<string | undefined> {
-  return completeWithFallback(ctx, {
+  return completeWithFallback(pi, ctx, {
+    usageKind: "pr-title",
     label: "Generating PR title",
     role: "fast",
     systemPrompt: [
@@ -223,11 +224,12 @@ async function generatePrTitle(
 }
 
 async function generatePrBody(
-  _pi: ExtensionAPI,
+  pi: ExtensionAPI,
   ctx: Ctx,
   changes: Changes,
 ): Promise<string | undefined> {
-  return completeWithFallback(ctx, {
+  return completeWithFallback(pi, ctx, {
+    usageKind: "pr-body",
     label: "Generating PR description",
     role: "fast",
     systemPrompt: [
