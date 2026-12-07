@@ -13,8 +13,6 @@ import {
 } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
-const TIMEOUT_SECONDS = Number(process.env.PI_ASK_USER_TIMEOUT ?? 300);
-const COUNTDOWN_SECONDS = 20;
 const OTHER_LABEL = "Write my own answer…";
 
 const Params = Type.Object({
@@ -49,7 +47,6 @@ type Outcome =
   | { kind: "no-ui" }
   | { kind: "cancelled" }
   | { kind: "dismissed" }
-  | { kind: "timeout"; seconds: number }
   | { kind: "custom"; answer: string }
   | { kind: "selected"; answer: string; index: number };
 
@@ -61,8 +58,6 @@ function describe(outcome: Outcome): string {
       return "Cancelled";
     case "dismissed":
       return "User dismissed the question without answering. Do not assume an answer; proceed accordingly or ask differently.";
-    case "timeout":
-      return `No response after ${outcome.seconds}s — the user may be away from keyboard. A timeout is not approval or consent. Continue only with work that does not require user authorization, then call ask_user again with this question once that work is done.`;
     case "custom":
       return `User wrote their own answer: ${outcome.answer}`;
     case "selected":
@@ -123,8 +118,6 @@ export default function askUser(pi: ExtensionAPI) {
           let editing = false;
           let cached: string[] | undefined;
           let settled = false;
-          let lastActivity = Date.now();
-          let remaining = TIMEOUT_SECONDS;
 
           const finish = (outcome: Outcome) => {
             if (settled) return;
@@ -138,14 +131,6 @@ export default function askUser(pi: ExtensionAPI) {
             cached = undefined;
             tui.requestRender();
           };
-
-          const tick = () => {
-            remaining = TIMEOUT_SECONDS - Math.floor((Date.now() - lastActivity) / 1000);
-            if (remaining <= 0) return finish({ kind: "timeout", seconds: TIMEOUT_SECONDS });
-            if (remaining <= COUNTDOWN_SECONDS) refresh();
-          };
-          const timer = TIMEOUT_SECONDS > 0 ? setInterval(tick, 1000) : undefined;
-          timer?.unref?.();
 
           const editorTheme: EditorTheme = {
             borderColor: (s) => theme.fg("accent", s),
@@ -182,10 +167,6 @@ export default function askUser(pi: ExtensionAPI) {
           };
 
           const handleInput = (data: string) => {
-            lastActivity = Date.now();
-            if (remaining <= COUNTDOWN_SECONDS) refresh();
-            remaining = TIMEOUT_SECONDS;
-
             if (editing) {
               if (matchesKey(data, Key.escape)) return leaveEditor();
               editor.handleInput(data);
@@ -234,11 +215,6 @@ export default function askUser(pi: ExtensionAPI) {
             }
 
             lines.push("");
-            if (timer && remaining <= COUNTDOWN_SECONDS) {
-              add(theme.fg("warning", ` auto-continue in ${remaining}s · any key to stay`));
-            } else {
-              lines.push("");
-            }
             add(
               theme.fg(
                 "dim",
@@ -260,7 +236,6 @@ export default function askUser(pi: ExtensionAPI) {
               cached = undefined;
             },
             dispose: () => {
-              if (timer) clearInterval(timer);
               signal?.removeEventListener("abort", cancel);
             },
           };
@@ -304,8 +279,6 @@ export default function askUser(pi: ExtensionAPI) {
         case "dismissed":
         case "cancelled":
           return new Text(theme.fg("warning", "✗ dismissed"), 0, 0);
-        case "timeout":
-          return new Text(theme.fg("warning", `⏱ no response after ${outcome.seconds}s`), 0, 0);
         default:
           return new Text(theme.fg("muted", describe(outcome)), 0, 0);
       }

@@ -24,7 +24,7 @@ pi install "$PWD"
 | Extension               | Trigger                                         | What it does                                                                                           |
 | ----------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `anthropic-extra`       | provider `anthropic-extra`                      | A second Anthropic OAuth provider, so two Claude subscriptions can coexist                             |
-| `ask-user`              | `ask_user` tool                                 | Lets the model ask a multiple-choice question; `PI_ASK_USER_TIMEOUT` seconds, 0 = off                  |
+| `ask-user`              | `ask_user` tool                                 | Lets the model ask a multiple-choice question and waits for the answer                                 |
 | `commit`                | `/commit`, `/atomic-commit`, `ctrl+shift+c`/`a` | Writes commit messages that match the repo's existing style                                            |
 | `editor-enhancements`   | editor, `@`, `alt+v`                            | Custom editor: `@` file picker, raw paste, cwd prompt history                                          |
 | `export-md`             | `/export-md [path]`, `ctrl+shift+m`             | Renders the session to Markdown and opens it, or writes it to `path`                                   |
