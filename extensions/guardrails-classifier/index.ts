@@ -9,7 +9,8 @@ import { join } from "node:path";
 
 // --- tuning ---------------------------------------------------------------
 
-const MODELS = ["openrouter/baseten/bison-1"];
+// Bison first (fast); the local model is a fallback when OpenRouter rate-limits (429).
+const MODELS = ["openrouter/baseten/bison-1", "llama.cpp/Elephant-1-Q8_0"];
 const STRATEGY: ClassifierStrategy = "fallback";
 
 const TRUST_CONFIDENCE = 0.7;
