@@ -144,7 +144,8 @@ function report(
     return;
   }
 
-  pi.sendUserMessage(message);
+  // A user message here would start an agent turn on the harness's own status text.
+  process.stderr.write(`${message}\n`);
 }
 
 async function ensureGitRepo(
@@ -631,10 +632,7 @@ async function doAtomicCommit(
 ${status.stdout.trim()}
 \`\`\`
 
-- Current git diff (staged and unstaged changes):
-\`\`\`
-${diff.stdout.trim()}
-\`\`\`
+- Read the staged and unstaged changes with \`git diff HEAD\`.
 
 - Current branch: ${currentBranch}
 
@@ -663,7 +661,7 @@ Analyze the changes above and split them into multiple **atomic commits**. Each 
 
 ${commitStyleInstructions}${additionalSection}
 
-Do not use any other tools or do anything else besides staging and committing. Do not send any other text or messages besides these tool calls.`;
+Do not use any other tools or do anything else besides reading the changes, staging and committing. Do not send any other text or messages besides these tool calls.`;
 
     await runAgentPrompt(pi, ctx, prompt);
   } else {
@@ -711,17 +709,6 @@ Do not use any other tools or do anything else besides staging and committing. D
       return;
     }
 
-    // Get the full diff of all branch changes
-    const branchDiff = await runGit(pi, ["diff", `${baseBranch}...HEAD`]);
-
-    // Get individual commit diffs for context
-    const commitLog = await runGit(pi, [
-      "log",
-      `${baseBranch}..HEAD`,
-      "--pretty=format:--- COMMIT %H ---%nSubject: %s%nBody: %b",
-      "-p",
-    ]);
-
     const prompt = `## Context
 
 - Current branch: ${currentBranch}
@@ -732,15 +719,7 @@ Do not use any other tools or do anything else besides staging and committing. D
 ${branchCommits.stdout.trim()}
 \`\`\`
 
-- Full diff of all branch changes vs ${baseBranch}:
-\`\`\`
-${branchDiff.stdout.trim()}
-\`\`\`
-
-- Detailed commit log with patches:
-\`\`\`
-${commitLog.stdout.trim()}
-\`\`\`
+- Read the branch changes with \`git diff ${baseBranch}...HEAD\` and the per-commit patches with \`git log -p ${baseBranch}..HEAD\`.
 
 - Recent commit subjects on ${baseBranch} for style reference (casing, tense, prefix/gitmoji usage):
 \`\`\`
@@ -769,7 +748,7 @@ The existing commits on this branch need to be reorganized into clean, atomic co
 
 ${commitStyleInstructions}${additionalSection}
 
-Do not use any other tools or do anything else besides resetting, staging and committing. Do not send any other text or messages besides these tool calls.`;
+Do not use any other tools or do anything else besides reading the changes, resetting, staging and committing. Do not send any other text or messages besides these tool calls.`;
 
     await runAgentPrompt(pi, ctx, prompt);
   }

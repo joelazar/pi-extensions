@@ -214,9 +214,10 @@ export default function (pi: ExtensionAPI) {
 				name: "Claude Sonnet 5.5 (Extra)",
 				reasoning: true,
 				compat: { forceAdaptiveThinking: true, supportsStrictTools: true },
-				thinkingLevelMap: { xhigh: "xhigh", max: "max" },
+				// Sonnet 5.5 rejects thinking.type "disabled" with a 400; "off" was copied from the Sonnet 5 entry.
+				thinkingLevelMap: { off: null, xhigh: "xhigh", max: "max" },
 				input: ["text", "image"],
-				cost: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+				cost: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
 				contextWindow: 1_000_000,
 				maxTokens: 128_000,
 			},
