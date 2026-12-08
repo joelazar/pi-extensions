@@ -9,8 +9,8 @@ import { join } from "node:path";
 
 // --- tuning ---------------------------------------------------------------
 
-// Bison first (fast); the local model is a fallback when OpenRouter rate-limits (429).
-const MODELS = ["openrouter/baseten/bison-1", "llama.cpp/Elephant-1-Q8_0"];
+// Bison first; SubQ Snap 1.3 (direct, fast) covers Baseten 429s; Drex Max (ZDR via DeepInfra) is last.
+const MODELS = ["openrouter/baseten/bison-1", "subq/subq-snap-1.3", "openrouter/nace-ai/drex-max"];
 const STRATEGY: ClassifierStrategy = "fallback";
 
 const TRUST_CONFIDENCE = 0.7;
