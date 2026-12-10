@@ -23,7 +23,7 @@
  */
 
 import type { OAuthCredentials, OAuthLoginCallbacks } from "@earendil-works/pi-ai";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 
 // =============================================================================
 // OAuth (mirrors packages/ai/src/utils/oauth/anthropic.ts)
@@ -142,7 +142,8 @@ export default function (pi: ExtensionAPI) {
 		api: "anthropic-messages",
 
 		// Mirrors built-in pi-ai anthropic models (see pi-ai/dist/models.generated.js).
-		models: [
+		// Duplicates of anthropic/claude-code: label them and rank below so fuzzy --model skips them.
+		models: ([
 			{
 				id: "claude-opus-5-5",
 				name: "Claude Opus 5.5 (Extra)",
@@ -256,7 +257,7 @@ export default function (pi: ExtensionAPI) {
 				contextWindow: 200_000,
 				maxTokens: 64_000,
 			},
-		],
+		] satisfies ProviderModelConfig[]).map((m) => ({ ...m, label: "extra", rank: 1 })),
 
 		oauth: {
 			name: "Anthropic (Claude Pro/Max - Extra)",

@@ -1,8 +1,10 @@
 import type { BashToolCallEvent, ExtensionAPI, ToolCallEvent } from "@earendil-works/pi-coding-agent"
 
+// Rewrites bash commands through `rtk rewrite`; piped commands run as typed. The model-facing notes on
+// rtk output come from ~/.pi/agent/APPEND_SYSTEM.md (chezmoi .chezmoitemplates/rtk.md), shared with
+// Claude Code and OpenCode.
 const REWRITE_TIMEOUT_MS = 2_000
 
-const RTK_PROMPT = `Bash commands are transparently compressed by rtk. When output ends with a hint like \`[full output: rtk recall <id>]\` or \`[+N hidden: rtk recall <id>]\`, run that exact \`rtk recall <id>\` command to get the elided part instead of re-running the command or re-reading files. Use \`rtk bypass <cmd>\` when you need raw, unfiltered output.`
 function isBashToolCallEvent(event: ToolCallEvent): event is BashToolCallEvent {
   return event.toolName === "bash"
 }
@@ -46,11 +48,6 @@ export default async function (pi: ExtensionAPI) {
     pi.on("session_start", (_event, ctx) => ctx.ui.setStatus("rtk", "rtk not in PATH"))
     return
   }
-
-  pi.on("before_agent_start", async (event) => {
-    if (process.env.RTK_DISABLED === "1") return
-    return { systemPrompt: `${event.systemPrompt}\n\n${RTK_PROMPT}` }
-  })
 
   pi.on("tool_call", async (event, ctx) => {
     try {
