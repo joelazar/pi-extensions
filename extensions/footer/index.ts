@@ -118,12 +118,14 @@ function columns(left: string, right: string, width: number) {
   const gap = width - visibleWidth(left) - visibleWidth(right);
   if (gap >= 1) return `${left}${" ".repeat(gap)}${right}`;
 
-  const leftWidth = Math.max(1, Math.floor(width * 0.45));
-  const fittedLeft = truncateToWidth(left, leftWidth);
-  const fittedRight = truncateToWidth(
-    right,
-    Math.max(1, width - leftWidth - 1),
+  // The right column (model, git) carries more signal than the path, so it
+  // keeps its full width while the left keeps at least 30%.
+  const rightWidth = Math.max(
+    1,
+    Math.min(visibleWidth(right), width - 1 - Math.floor(width * 0.3)),
   );
+  const fittedLeft = truncateToWidth(left, Math.max(1, width - rightWidth - 1));
+  const fittedRight = truncateToWidth(right, rightWidth);
   const fittedGap = Math.max(
     1,
     width - visibleWidth(fittedLeft) - visibleWidth(fittedRight),
@@ -195,10 +197,15 @@ export default function footer(pi: ExtensionAPI) {
           const stats = `${context}${theme.fg("muted", ` · ${cost}`)}`;
 
           const thinking = model?.reasoning ? pi.getThinkingLevel() : "off";
-          const modelId = model?.id ?? "no-model";
-          const modelLabel = model
-            ? `${model.provider}/${modelId} · ${thinking}`
-            : modelId;
+          const directory = formatDirectory(ctx.cwd);
+          const fullLabel = model
+            ? `${model.provider}/${model.id} · ${thinking}`
+            : "no-model";
+          // On narrow screens ids like accounts/fireworks/models/kimi-k2 only need the last segment.
+          const modelLabel =
+            !model || visibleWidth(directory) + 1 + visibleWidth(fullLabel) <= width
+              ? fullLabel
+              : `${model.id.split("/").pop()} · ${thinking}`;
 
           const branch = footerData.getGitBranch();
           const changes = diffstat.files
@@ -208,7 +215,7 @@ export default function footer(pi: ExtensionAPI) {
 
           const lines = [
             columns(
-              theme.fg("text", formatDirectory(ctx.cwd)),
+              theme.fg("text", directory),
               theme.fg("muted", modelLabel),
               width,
             ),
