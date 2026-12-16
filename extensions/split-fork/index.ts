@@ -42,7 +42,9 @@ export default function (pi: ExtensionAPI): void {
 
       const mode = args.trim().toLowerCase() === "split" ? "split" : "tab";
       const name = pi.getSessionName();
-      const parts = [...getPiInvocationParts(), "--fork", sessionFile];
+      // The new terminal has its own environment; keep the fork on the same Claude Code account.
+      const account = process.env.CLAUDE_CONFIG_DIR ? ["env", `CLAUDE_CONFIG_DIR=${process.env.CLAUDE_CONFIG_DIR}`] : [];
+      const parts = [...account, ...getPiInvocationParts(), "--fork", sessionFile];
       if (name) parts.push("--name", `${name} (fork)`);
       const app = describeBackend(backend);
 
