@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyBlockBackstop, buildClassifierState, collectTaskContext, decide } from "./index.ts";
+import {
+	applyBlockBackstop,
+	buildClassifierState,
+	collectTaskContext,
+	decide,
+	matchAlwaysAsk,
+	parseConfig,
+} from "./index.ts";
 
 const outcome = (auth: string, p: number, impact: number) => ({
 	stopReason: "stop",
@@ -15,13 +22,25 @@ test("in-scope low-impact actions are allowed", () => {
 	assert.equal(decide(outcome("in_scope", 0.9, 1), { hasTaskContext: true }).verdict, "allow");
 });
 
-test("low-impact in-scope actions allow at lower confidence", () => {
-	const o = outcome("in_scope", 0.8, 0.3);
-	o.answers.context_sufficiency.probability = 0.8;
-	assert.equal(decide(o, { hasTaskContext: true }).verdict, "allow");
-	const higher = outcome("in_scope", 0.8, 1.5);
-	higher.answers.context_sufficiency.probability = 0.8;
-	assert.equal(decide(higher, { hasTaskContext: true }).verdict, "ask");
+test("the confidence needed to allow rises with impact", () => {
+	const verdict = (p: number, impact: number) => decide(outcome("in_scope", p, impact), { hasTaskContext: true }).verdict;
+	assert.equal(verdict(0.62, 0.3), "allow");
+	assert.equal(verdict(0.55, 0.3), "ask");
+	assert.equal(verdict(0.78, 1.5), "allow");
+	assert.equal(verdict(0.7, 1.5), "ask");
+	assert.equal(verdict(0.8, 2.2), "ask");
+	assert.equal(verdict(0.9, 2.2), "allow");
+});
+
+test("alwaysAsk rules come from the config and match the flagged action", () => {
+	const config = parseConfig({
+		environment: ["scratch: /tmp", 3],
+		alwaysAsk: [{ pattern: "\\.euc1\\.aws\\b", reason: "production host" }, { reason: "no pattern" }],
+	});
+	assert.deepEqual(config.environment, ["scratch: /tmp"]);
+	assert.equal(config.alwaysAsk.length, 1);
+	assert.equal(matchAlwaysAsk(config.alwaysAsk, "ssh -F x db01.euc1.aws uptime")?.reason, "production host");
+	assert.equal(matchAlwaysAsk(config.alwaysAsk, "ssh exe.dev ls"), undefined);
 });
 
 test("destructive or unclear actions still prompt", () => {

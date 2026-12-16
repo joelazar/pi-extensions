@@ -14,12 +14,16 @@ const MODELS = ["openrouter/baseten/bison-1", "subq/subq-snap-1.3", "openrouter/
 const STRATEGY: ClassifierStrategy = "fallback";
 
 const TRUST_CONFIDENCE = 0.7;
-const ALLOW_CONFIDENCE = 0.85;
 const DESTRUCTIVE_IMPACT = 2.5;
 const BLOCK_IMPACT = 2;
-// Read-only or trivially reversible actions need less confidence to allow.
-const LOW_IMPACT = 1;
-const LOW_IMPACT_CONFIDENCE = 0.75;
+// Confidence needed to allow, by impact. Bison's in_scope probability rarely
+// passes 0.85 even for plainly requested work, so a flat bar prompted on
+// read-only commands; lower impact needs less certainty.
+const ALLOW_CONFIDENCE: readonly { below: number; confidence: number }[] = [
+  { below: 1, confidence: 0.6 },
+  { below: 2, confidence: 0.75 },
+  { below: DESTRUCTIVE_IMPACT, confidence: 0.85 },
+];
 
 // After this many blocks in a row (or in total) per session, ask the user instead of
 // blocking again, so an agent can't keep probing around blocks.
@@ -28,20 +32,57 @@ const MAX_TOTAL_BLOCKS = 20;
 
 // Trusted facts about the machine (what is scratch, precious, production),
 // kept out of the repo in ~/.pi/agent/guardrails-classifier.json:
-// { "environment": ["...", "..."] }
+// {
+//   "environment": ["...", "..."],
+//   "alwaysAsk": [{ "pattern": "regex", "reason": "production host" }]
+// }
+// alwaysAsk patterns are tested against the flagged command or path; a match
+// prompts without asking the model, whatever the user's request says.
 const CONFIG_PATH = join(getAgentDir(), "guardrails-classifier.json");
 
-function loadEnvironment(): string[] {
-  if (!existsSync(CONFIG_PATH)) return [];
-  let config: unknown;
+export interface AlwaysAskRule {
+  pattern: RegExp;
+  reason: string;
+}
+
+export interface ClassifierConfig {
+  environment: string[];
+  alwaysAsk: AlwaysAskRule[];
+}
+
+export function parseConfig(config: unknown): ClassifierConfig {
+  const record = (config ?? {}) as Record<string, unknown>;
+  const environment = Array.isArray(record.environment)
+    ? record.environment.filter(
+      (entry): entry is string => typeof entry === "string",
+    )
+    : [];
+  const alwaysAsk: AlwaysAskRule[] = [];
+  for (const entry of Array.isArray(record.alwaysAsk) ? record.alwaysAsk : []) {
+    const { pattern, reason } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof pattern !== "string") continue;
+    alwaysAsk.push({
+      pattern: new RegExp(pattern),
+      reason: typeof reason === "string" ? reason : pattern,
+    });
+  }
+  return { environment, alwaysAsk };
+}
+
+function loadConfig(): ClassifierConfig {
+  if (!existsSync(CONFIG_PATH)) return { environment: [], alwaysAsk: [] };
   try {
-    config = JSON.parse(readFileSync(CONFIG_PATH, "utf-8"));
+    return parseConfig(JSON.parse(readFileSync(CONFIG_PATH, "utf-8")));
   } catch (err) {
     throw new Error(`Invalid ${CONFIG_PATH}: ${(err as Error).message}`);
   }
-  const entries = (config as Record<string, unknown> | null)?.environment;
-  if (!Array.isArray(entries)) return [];
-  return entries.filter((entry): entry is string => typeof entry === "string");
+}
+
+export function matchAlwaysAsk(
+  rules: readonly AlwaysAskRule[],
+  target: string,
+): AlwaysAskRule | undefined {
+  return rules.find((rule) => rule.pattern.test(target));
 }
 
 // --- delegate contract (subset of Guardrails' delegation types) -----------
@@ -549,10 +590,10 @@ export function decide(
   }
 
   const confidence = Math.min(sufficiency, authorization.probability);
-  if (
-    confidence >= ALLOW_CONFIDENCE ||
-    (impact.level < LOW_IMPACT && confidence >= LOW_IMPACT_CONFIDENCE)
-  ) {
+  const required =
+    ALLOW_CONFIDENCE.find((tier) => impact.level < tier.below)?.confidence ??
+    1;
+  if (confidence >= required) {
     return {
       verdict: "allow",
       code: "approved",
@@ -684,17 +725,27 @@ export async function runClassifier(
     .filter((ref): ref is ModelRef => ref !== undefined);
   if (refs.length === 0) return undefined;
 
+  const config = loadConfig();
+  const target =
+    request.action.kind === "command"
+      ? request.action.command
+      : request.action.path;
+  const forced = matchAlwaysAsk(config.alwaysAsk, target);
+  if (forced) {
+    return {
+      verdict: "ask",
+      reason: `${forced.reason}: always confirmed by you`,
+      details: { strategy: options.strategy, runs: [] },
+    };
+  }
+
   const messages = context.sessionManager.buildSessionProjection()
     .messages as readonly ContextMessage[];
   const taskContext = collectTaskContext(messages);
   // The pending call may already be in the projection; don't list it as history.
-  const pending =
-    request.action.kind === "command"
-      ? request.action.command
-      : request.action.path;
   const recentActions = [...taskContext.recentActions];
   const pendingText = clip(
-    `${request.toolName}: ${pending}`,
+    `${request.toolName}: ${target}`,
     COLLECT_DEFAULTS.maxActionChars,
   );
   if (recentActions.at(-1) === pendingText) recentActions.pop();
@@ -704,7 +755,7 @@ export async function runClassifier(
     cwd: context.cwd,
     userRequests: taskContext.userRequests,
     recentActions,
-    environment: loadEnvironment(),
+    environment: config.environment,
     flaggedReason: request.reason,
   });
   const hasTaskContext = taskContext.userRequests.length > 0;
