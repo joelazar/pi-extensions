@@ -21,6 +21,7 @@
     "**/node_modules",
     "extensions/editor-enhancements",
     "extensions/skill-toggle",
+    "extensions/redact",
     "extensions/web-tools"
   ]
 }
