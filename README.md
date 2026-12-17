@@ -33,6 +33,7 @@ pi install "$PWD"
 | `pr-create`             | `/pr-create`                                    | Auto-fills title, body and Linear, then a review menu before `git pr`                                    |
 | `redact`                | tool output, `!` output, requests               | Masks likely secrets before they reach the model context or session file; `/redact-stats` shows counts     |
 | `rtk`                   | bash rewriting                                  | Rewrites bash calls through `rtk`, leaving piped commands as typed                                       |
+| `scoped-skills`         | session start                                   | Loads skill dirs only for sessions under given dirs, set in `~/.pi/agent/scoped-skills.json`             |
 | `session-recall`        | `session_search`, `session_query`               | Searches past sessions with `rg` and has the `fast` model answer questions about one                     |
 | `session-name`          | auto, `/rename`                                 | Names the session after the first exchange; `/rename` redoes it                                          |
 | `skill-autocomplete`    | `/skill:` anywhere                              | Skill menu mid-message (`/skill:` auto, `/x` + Tab) and expands mid-message skills                       |
